@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Travel Tools — The Henzi Foundation</title>
+  <meta name="description" content="Free travel-planning tools from The Henzi Foundation: weather-window camp forecasting and more." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/x-icon" href="/static/favicon.ico" />
+  <style>
+    :root {
+      --ink: #1c1a17;
+      --paper: #f4f0e6;
+      --rule: #c9c2b2;
+      --accent: #b3442a;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--paper);
+      color: var(--ink);
+      font-family: 'Space Mono', monospace;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+    }
+    .sheet {
+      width: 100%;
+      max-width: 720px;
+      border: 2px solid var(--ink);
+      background: var(--paper);
+    }
+    .masthead {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      padding: 1.25rem 1.5rem;
+      border-bottom: 2px solid var(--ink);
+    }
+    .masthead-logo {
+      font-family: 'Oswald', sans-serif;
+      font-weight: 700;
+      font-size: 1.4rem;
+      border: 2px solid var(--ink);
+      padding: .35rem .6rem;
+      letter-spacing: .05em;
+    }
+    .masthead-name {
+      font-family: 'Oswald', sans-serif;
+      font-weight: 600;
+      font-size: 1.35rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .masthead-sub {
+      font-size: .7rem;
+      letter-spacing: .12em;
+      text-transform: uppercase;
+      color: #5a544a;
+      margin-top: .2rem;
+    }
+    .intro {
+      padding: 1.5rem;
+      border-bottom: 1px solid var(--rule);
+      font-size: .85rem;
+      line-height: 1.7;
+    }
+    .tool-list { list-style: none; }
+    .tool {
+      display: block;
+      padding: 1.5rem;
+      border-bottom: 1px solid var(--rule);
+      text-decoration: none;
+      color: inherit;
+      transition: background .15s ease;
+    }
+    .tool:hover { background: #ebe5d6; }
+    .tool-name {
+      font-family: 'Oswald', sans-serif;
+      font-weight: 600;
+      font-size: 1.15rem;
+      text-transform: uppercase;
+      letter-spacing: .08em;
+    }
+    .tool-name::after {
+      content: " →";
+      color: var(--accent);
+    }
+    .tool-desc {
+      margin-top: .4rem;
+      font-size: .8rem;
+      line-height: 1.6;
+      color: #4a453c;
+    }
+    .tool-tag {
+      display: inline-block;
+      margin-top: .6rem;
+      font-size: .65rem;
+      letter-spacing: .15em;
+      text-transform: uppercase;
+      border: 1px solid var(--ink);
+      padding: .15rem .5rem;
+    }
+    .soon {
+      padding: 1.5rem;
+      font-size: .75rem;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+      color: #8a8271;
+    }
+    footer {
+      margin-top: 1.5rem;
+      font-size: .7rem;
+      letter-spacing: .08em;
+      color: #5a544a;
+      text-align: center;
+      line-height: 1.8;
+    }
+    footer a { color: inherit; }
+  </style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="masthead">
+      <div class="masthead-logo">TVL</div>
+      <div>
+        <div class="masthead-name">travel.henzi.org</div>
+        <div class="masthead-sub">Trip-planning tools / The Henzi Foundation</div>
+      </div>
+    </div>
+
+    <div class="intro">
+      Free, no-account tools for planning time outdoors. Built and hosted by
+      The Henzi Foundation as a community project.
+    </div>
+
+    <ul class="tool-list">
+      <li>
+        <a class="tool" href="/plan/">
+          <div class="tool-name">National Camp Forecast Bureau</div>
+          <div class="tool-desc">
+            Escape-the-rain routing for campers. Scans the 16-day forecast across
+            dozens of destinations and finds the driest windows within driving
+            range — pick your rain tolerance, trip length, and departure day.
+          </div>
+          <span class="tool-tag">Weather Horizon · Live</span>
+        </a>
+      </li>
+    </ul>
+
+    <div class="soon">More tools in the works — journals, itineraries &amp; road-trip dispatches.</div>
+  </div>
+
+  <footer>
+    <p>A community project of <a href="https://henzi.org">The Henzi Foundation</a> · 501(c)(3) · Cincinnati, OH<br/>This is not associated with <a href="https://henzis.com">Henzi's Services LLC.</a></p>
+  </footer>
+</body>
+</html>

@@ -22,8 +22,8 @@ Run every step in order the first time. Future deploys skip to **§5 — Updatin
 sudo mkdir -p /usr/local/www/travel.henzi.org
 
 # App directory — where the repo lives on the server
-sudo mkdir -p /srv/travel
-sudo chown $USER:$USER /srv/travel
+sudo mkdir -p /docker/travel
+sudo chown $USER:$USER /docker/travel
 ```
 
 ---
@@ -34,16 +34,20 @@ From your local machine inside the `traveler/` directory:
 
 ```bash
 # One-time: copy the whole repo to the VPS
-rsync -avz --exclude '.git' --exclude '__pycache__' \
+# (excludes local-only bulk: RIDB exports, PDFs, the henzi-static working copy)
+rsync -avz \
+  --exclude '.git' --exclude '__pycache__' --exclude 'data/' \
+  --exclude '*.zip' --exclude '*.pdf' --exclude 'henzi-static/' \
+  --exclude 'Camping forecast app redesign*' --exclude 'Robot Diary*' \
   /Users/joe/Local\ Development/traveler/ \
-  user@YOUR_VPS_IP:/srv/travel/
+  hetzner:/docker/travel/
 ```
 
 Or if you push to Git first (recommended for ongoing deploys):
 
 ```bash
 # On the VPS
-cd /srv/travel
+cd /docker/travel
 git clone https://github.com/YOU/traveler.git .
 ```
 
@@ -52,7 +56,7 @@ git clone https://github.com/YOU/traveler.git .
 ## §3 — VPS: Start the Flask App (Docker)
 
 ```bash
-cd /srv/travel
+cd /docker/travel
 
 # Build and start in the background
 docker compose up -d --build
@@ -75,7 +79,7 @@ Nginx will proxy to `127.0.0.1:5847`.
 ### 4a — Install the Nginx config
 
 ```bash
-sudo cp /srv/travel/deploy/travel.henzi.org.conf \
+sudo cp /docker/travel/deploy/travel.henzi.org.conf \
         /etc/nginx/sites-available/travel.henzi.org
 
 sudo ln -s /etc/nginx/sites-available/travel.henzi.org \
@@ -89,11 +93,11 @@ sudo systemctl reload nginx
 ### 4b — Deploy the landing page
 
 ```bash
-sudo cp /srv/travel/landing/index.html \
+sudo cp /docker/travel/landing/index.html \
         /usr/local/www/travel.henzi.org/index.html
 
 # Any landing page assets (images, landing CSS) go here too:
-# sudo cp /srv/travel/landing/assets/* /usr/local/www/travel.henzi.org/
+# sudo cp /docker/travel/landing/assets/* /usr/local/www/travel.henzi.org/
 ```
 
 ### 4c — SSL via Certbot
@@ -130,13 +134,16 @@ curl -s -X POST https://travel.henzi.org/api/forecast \
 
 ```bash
 # 1. On local: push changes to Git (or rsync again)
-rsync -avz --exclude '.git' --exclude '__pycache__' \
+rsync -avz \
+  --exclude '.git' --exclude '__pycache__' --exclude 'data/' \
+  --exclude '*.zip' --exclude '*.pdf' --exclude 'henzi-static/' \
+  --exclude 'Camping forecast app redesign*' --exclude 'Robot Diary*' \
   /Users/joe/Local\ Development/traveler/ \
-  user@YOUR_VPS_IP:/srv/travel/
+  hetzner:/docker/travel/
 
 # 2. On VPS: rebuild and restart (zero-downtime: compose pulls new image,
 #    starts new container, stops old one)
-cd /srv/travel
+cd /docker/travel
 docker compose up -d --build
 
 # 3. Verify
@@ -153,7 +160,7 @@ Nginx config and landing page only need updating when they change:
 sudo nginx -t && sudo systemctl reload nginx
 
 # Update landing page
-sudo cp /srv/travel/landing/index.html /usr/local/www/travel.henzi.org/
+sudo cp /docker/travel/landing/index.html /usr/local/www/travel.henzi.org/
 ```
 
 ---
@@ -162,7 +169,7 @@ sudo cp /srv/travel/landing/index.html /usr/local/www/travel.henzi.org/
 
 When a second tool ships under `travel.henzi.org` (e.g. `/journal`):
 
-1. Add a new Docker service to `/srv/travel/docker-compose.yml` on a new host port (e.g. `5848:5000`)
+1. Add a new Docker service to `/docker/travel/docker-compose.yml` on a new host port (e.g. `5848:5000`)
 2. Add a `location /journal { proxy_pass http://127.0.0.1:5848; ... }` block to `travel.henzi.org.conf`
 3. `sudo nginx -t && sudo systemctl reload nginx`
 4. Add a card/link for the new tool on the landing page
@@ -174,7 +181,7 @@ No SSL or DNS changes needed — certbot already covers the domain.
 ## File Map
 
 ```
-/srv/travel/                        ← app repo on VPS
+/docker/travel/                        ← app repo on VPS
   docker-compose.yml                ← runs Flask on host :5847
   deploy/
     travel.henzi.org.conf           ← nginx config (source of truth)
@@ -203,7 +210,7 @@ No SSL or DNS changes needed — certbot already covers the domain.
 ## Rollback
 
 ```bash
-cd /srv/travel
+cd /docker/travel
 
 # Stop current containers
 docker compose down

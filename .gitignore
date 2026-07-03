@@ -25,3 +25,6 @@ RIDBFullExport_V1_JSON.zip
 .DS_Store
 .vscode/
 *.swp
+
+# local working copy of the henzi.org static site (has members-grants-private) — never commit
+henzi-static/
