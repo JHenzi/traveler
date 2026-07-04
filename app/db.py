@@ -57,6 +57,10 @@ def init_db():
         )
     ''')
     conn.execute('CREATE INDEX IF NOT EXISTS idx_api_log_svc ON api_log(service, called_at)')
+    try:
+        conn.execute('ALTER TABLE campgrounds ADD COLUMN nws_grid_url TEXT')
+    except Exception:
+        pass  # column already exists
     conn.commit()
     conn.close()
 
@@ -310,6 +314,20 @@ def camps_with_no_forecasts(camp_ids):
 
 
 # ── API RATE TRACKING ─────────────────────────────────────────────────────────
+
+def get_nws_grid_url(camp_id):
+    conn = _conn()
+    row = conn.execute('SELECT nws_grid_url FROM campgrounds WHERE id = ?', (camp_id,)).fetchone()
+    conn.close()
+    return row['nws_grid_url'] if row else None
+
+
+def update_nws_grid_url(camp_id, url):
+    conn = _conn()
+    conn.execute('UPDATE campgrounds SET nws_grid_url = ? WHERE id = ?', (url, camp_id))
+    conn.commit()
+    conn.close()
+
 
 def log_api_call(service):
     conn = _conn()
