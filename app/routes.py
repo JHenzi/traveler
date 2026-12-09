@@ -12,7 +12,7 @@ from . import db
 
 bp = Blueprint('main', __name__)
 
-DEFAULTS = dict(threshold=30, horizon=7, departure_day=2, temp_threshold=82, radius=150)
+DEFAULTS = dict(threshold=30, horizon=7, departure_day=2, temp_threshold=82, cold_floor=35, radius=150)
 CINCINNATI = (39.1031, -84.5120)
 
 
@@ -121,6 +121,7 @@ def index():
     h   = _int_param('horizon',   DEFAULTS['horizon'],     1,   16)
     dep = _int_param('dep',       DEFAULTS['departure_day'], 1, 14)
     tt  = _int_param('temp',      DEFAULTS['temp_threshold'], 60, 120)
+    cf  = _int_param('cold',      DEFAULTS['cold_floor'],     0,  60)
     r   = _int_param('radius',    DEFAULTS['radius'],      10,  500)
 
     olat_s = request.args.get('lat')
@@ -131,7 +132,7 @@ def index():
 
     destinations = load_destinations()
     rows = build_grid(destinations, horizon=h, threshold=t)
-    top3 = build_top3(rows, departure_day=dep, threshold=t, temp_threshold=tt)
+    top3 = build_top3(rows, departure_day=dep, threshold=t, temp_threshold=tt, cold_floor=cf)
     best = rows[0] if rows else None
     now  = datetime.now()
     return render_template(
@@ -141,6 +142,7 @@ def index():
         threshold=t,
         departure_day=dep,
         temp_threshold=tt,
+        cold_floor=cf,
         radius=r,
         top3=top3,
         best=best,
@@ -176,6 +178,7 @@ def forecast():
     horizon        = _i('horizon',        DEFAULTS['horizon'],        1,    16)
     departure_day  = _i('departure_day',  DEFAULTS['departure_day'],  1,    14)
     temp_threshold = _i('temp_threshold', DEFAULTS['temp_threshold'], 60,  120)
+    cold_floor     = _i('cold_floor',     DEFAULTS['cold_floor'],     0,    60)
     radius         = _i('radius',         DEFAULTS['radius'],         10,  500)
     force          = bool(body.get('force', False))
     origin_lat     = _f('origin_lat', -90.0,  90.0)
@@ -195,7 +198,8 @@ def forecast():
             _recompute_directions(destinations, float(origin_lat), float(origin_lon))
         rows = build_grid(destinations, horizon=horizon, threshold=threshold, force=force)
 
-    top3 = build_top3(rows, departure_day=departure_day, threshold=threshold, temp_threshold=temp_threshold)
+    top3 = build_top3(rows, departure_day=departure_day, threshold=threshold,
+                      temp_threshold=temp_threshold, cold_floor=cold_floor)
     best = rows[0] if rows else None
 
     return jsonify({
@@ -204,6 +208,7 @@ def forecast():
         'threshold': threshold,
         'departure_day': departure_day,
         'temp_threshold': temp_threshold,
+        'cold_floor': cold_floor,
         'radius': radius,
         'top3': top3,
         'best': best,

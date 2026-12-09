@@ -107,6 +107,7 @@ def fetch_forecasts(destinations, horizon=7, force=False):
                 'precip_prob': d['precip_prob'],
                 'emoji':       wmo_to_emoji(d['weathercode']),
                 'label':       wmo_to_label(d['weathercode']),
+                'icy':         is_winter_hazard(d['weathercode']),
             }
             for d in raw
         ]
@@ -276,6 +277,15 @@ def wmo_to_label(code):
     return entry[0] if entry else "Unknown"
 
 
+# Snow, sleet, freezing rain and icy fog: days when roads and campsites get
+# slick.  Used to flag days and to dock the trip score in winter.
+WINTER_HAZARD_CODES = {48, 56, 57, 66, 67, 71, 73, 75, 77, 85, 86}
+
+
+def is_winter_hazard(code):
+    return code in WINTER_HAZARD_CODES
+
+
 # ── COMPUTATION (unchanged) ───────────────────────────────────────────────────
 
 def calc_dry_window(precip_probs, threshold):
@@ -288,7 +298,12 @@ def calc_dry_window(precip_probs, threshold):
     return count
 
 
-def calc_trip_score(days, departure_idx, threshold, temp_threshold=82):
+COLD_FLOOR_DEFAULT = 35   # °F; daily highs below this dock the score
+ICY_PENALTY = 20          # points per snow/ice day, before day weighting
+
+
+def calc_trip_score(days, departure_idx, threshold, temp_threshold=82,
+                    cold_floor=COLD_FLOOR_DEFAULT):
     window = days[departure_idx: departure_idx + 3]
     if not window:
         return None, True
@@ -306,7 +321,15 @@ def calc_trip_score(days, departure_idx, threshold, temp_threshold=82):
         max(0, day["temp_max"] - temp_threshold) * weights[j] * 1.2
         for j, day in enumerate(window[:3])
     )
-    score = max(0, round(100 - rain_penalty - heat_penalty, 1))
+    cold_penalty = sum(
+        max(0, cold_floor - day["temp_max"]) * weights[j] * 1.2
+        for j, day in enumerate(window[:3])
+    )
+    icy_penalty = sum(
+        ICY_PENALTY * weights[j]
+        for j, day in enumerate(window[:3]) if day.get("icy")
+    )
+    score = max(0, round(100 - rain_penalty - heat_penalty - cold_penalty - icy_penalty, 1))
     return score, False
 
 
@@ -321,6 +344,7 @@ def build_grid_from_db(campgrounds, db_forecasts, threshold=30):
                 'precip_prob': d['precip_prob'],
                 'emoji':       wmo_to_emoji(d.get('weathercode', 0)),
                 'label':       wmo_to_label(d.get('weathercode', 0)),
+                'icy':         is_winter_hazard(d.get('weathercode', 0)),
             }
             for d in raw_days
         ]
@@ -355,11 +379,13 @@ def build_grid(destinations, horizon=7, threshold=30, force=False):
     return rows
 
 
-def build_top3(rows, departure_day, threshold, temp_threshold=82):
+def build_top3(rows, departure_day, threshold, temp_threshold=82,
+               cold_floor=COLD_FLOOR_DEFAULT):
     departure_idx = departure_day - 1
     scored = []
     for row in rows:
-        score, filtered = calc_trip_score(row["days"], departure_idx, threshold, temp_threshold)
+        score, filtered = calc_trip_score(row["days"], departure_idx, threshold,
+                                          temp_threshold, cold_floor)
         if filtered:
             continue
         scored.append({
