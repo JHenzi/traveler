@@ -80,8 +80,17 @@
         <div class="bur-ctl-ends"><span>78°</span><span>100°</span></div>
       </div>
 
+      <div class="bur-ctl">
+        <div class="bur-ctl-hdr">
+          <span class="bur-ctl-num">03 / COLD FLOOR</span>
+          <span class="bur-ctl-val" id="cold-floor-val">{{ cold_floor }}°F</span>
+        </div>
+        <input type="range" id="cold-floor" min="0" max="60" step="1" value="{{ cold_floor }}" />
+        <div class="bur-ctl-ends"><span>0° / OFF</span><span>60°</span></div>
+      </div>
+
       <div class="bur-ctl bur-ctl--padded">
-        <div class="bur-ctl-num bur-ctl-num--solo">03 / FORECAST HORIZON</div>
+        <div class="bur-ctl-num bur-ctl-num--solo">04 / FORECAST HORIZON</div>
         <div class="bur-horizon-btns">
           <button class="bur-horizon-btn{% if horizon == 5 %} active{% endif %}" data-val="5">5-DAY</button>
           <button class="bur-horizon-btn{% if horizon == 7 %} active{% endif %}" data-val="7">7-DAY</button>
@@ -90,7 +99,7 @@
       </div>
 
       <div class="bur-ctl bur-ctl--padded">
-        <div class="bur-ctl-num bur-ctl-num--solo">04 / DEPARTURE DAY</div>
+        <div class="bur-ctl-num bur-ctl-num--solo">05 / DEPARTURE DAY</div>
         <div class="bur-depart-grid" id="depart-btns">
           <!-- rendered by JS after forecast load -->
           {% for i in range(1, 8) %}
@@ -104,7 +113,7 @@
 
       <div class="bur-ctl">
         <div class="bur-ctl-hdr">
-          <span class="bur-ctl-num">05 / SEARCH RADIUS</span>
+          <span class="bur-ctl-num">06 / SEARCH RADIUS</span>
           <span class="bur-ctl-val" id="radius-val">{{ radius }} mi</span>
         </div>
         <input type="range" id="radius" min="25" max="400" step="25" value="{{ radius }}" />
@@ -176,6 +185,7 @@ window.__INIT__ = {
   origin:    {{ origin_label | tojson }},
   threshold: {{ threshold }},
   temp:      {{ temp_threshold }},
+  cold:      {{ cold_floor }},
   horizon:   {{ horizon }},
   dep:       {{ departure_day }},
   radius:    {{ radius }}

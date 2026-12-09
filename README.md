@@ -20,14 +20,18 @@ Weather data is **pre-fetched and cached** — no API calls at query time.
 Each campground gets a **Trip Quality Index (0–100)**:
 
 ```
-score = 100 - rain_penalty - heat_penalty
+score = 100 - rain_penalty - heat_penalty - cold_penalty - icy_penalty
 
 rain_penalty = precip_prob[dep+0] × 0.50
              + precip_prob[dep+1] × 0.35
              + precip_prob[dep+2] × 0.15
 
 heat_penalty = Σ max(0, temp_max[i] - heat_ceiling) × weight[i] × 1.2
+cold_penalty = Σ max(0, cold_floor - temp_max[i]) × weight[i] × 1.2
+icy_penalty  = Σ 20 × weight[i]   (days with snow, sleet, freezing rain or icy fog)
 ```
+
+From November through March the ticker also carries a standing advisory that many campgrounds close loops or run limited service, so check before you go.
 
 The **dry-window** counts consecutive days at or below your rain threshold starting from your departure day.
 
@@ -77,6 +81,7 @@ All controls are in the sidebar — no config files needed.
 | **Your Location** | City, state, or zip. Geocoded client-side via Nominatim. |
 | **Rain Risk Tolerance** | Max acceptable precipitation probability (0–90%). |
 | **Heat Ceiling** | Flag days above this temp (°F). Penalizes the trip score. |
+| **Cold Floor** | Flag days whose high is below this temp (°F). Penalizes the trip score. Default 35°F; 0 turns it off. Snow and ice days are flagged and penalized either way. |
 | **Forecast Horizon** | 5, 7, or 10 days. |
 | **Departure Day** | Which day you're leaving. Scoring window starts here. |
 | **Search Radius** | Distance from your origin in miles (50–500). |

@@ -4,6 +4,8 @@
   const thresholdVal    = document.getElementById('threshold-val');
   const tempInput       = document.getElementById('temp-threshold');
   const tempVal         = document.getElementById('temp-threshold-val');
+  const coldInput       = document.getElementById('cold-floor');
+  const coldVal         = document.getElementById('cold-floor-val');
   const radiusInput     = document.getElementById('radius');
   const radiusVal       = document.getElementById('radius-val');
   const horizonBtns     = document.querySelectorAll('.bur-horizon-btn');
@@ -55,9 +57,11 @@
   // Apply any URL-seeded slider values
   if (_I.threshold  && thresholdInput) thresholdInput.value = _I.threshold;
   if (_I.temp       && tempInput)       tempInput.value      = _I.temp;
+  if (_I.cold != null && coldInput)     coldInput.value      = _I.cold;
   if (_I.radius     && radiusInput)     radiusInput.value    = _I.radius;
   if (_I.threshold  && thresholdVal)    thresholdVal.textContent  = _I.threshold + '%';
   if (_I.temp       && tempVal)         tempVal.textContent        = _I.temp + '°F';
+  if (_I.cold != null && coldVal)       coldVal.textContent        = _I.cold + '°F';
   if (_I.radius     && radiusVal)       radiusVal.textContent      = _I.radius + ' mi';
 
   /* ── HELPERS ── */
@@ -72,8 +76,19 @@
 
   function getThreshold() { return parseInt(thresholdInput.value, 10); }
   function getTempThreshold() { return parseInt(tempInput.value, 10); }
+  function getColdFloor() { return coldInput ? parseInt(coldInput.value, 10) : 35; }
 
-  function computeScore(days, depIdx, threshold, tempThreshold) {
+  // Nov through Mar: many state park campgrounds close loops, shut off water
+  // or go to self-registration, so the ticker carries a standing advisory.
+  function isWinterSeason() {
+    const m = new Date().getMonth(); // 0 = Jan
+    return m >= 10 || m <= 2;
+  }
+
+  function isCold(day, coldFloor) { return day.temp_max < coldFloor; }
+
+  function computeScore(days, depIdx, threshold, tempThreshold, coldFloor) {
+    if (coldFloor == null) coldFloor = getColdFloor();
     if (depIdx >= days.length) return null;
     if (days[depIdx].precip_prob > threshold) return null;
     const win = days.slice(depIdx, depIdx + 3);
@@ -83,7 +98,11 @@
     const rain = d0 * 0.50 + d1 * 0.35 + d2 * 0.15;
     const heat = win.slice(0, 3).reduce((s, day, j) =>
       s + Math.max(0, day.temp_max - tempThreshold) * [0.50, 0.35, 0.15][j] * 1.2, 0);
-    return Math.max(0, +(100 - rain - heat).toFixed(1));
+    const cold = win.slice(0, 3).reduce((s, day, j) =>
+      s + Math.max(0, coldFloor - day.temp_max) * [0.50, 0.35, 0.15][j] * 1.2, 0);
+    const icy = win.slice(0, 3).reduce((s, day, j) =>
+      s + (day.icy ? 20 * [0.50, 0.35, 0.15][j] : 0), 0);
+    return Math.max(0, +(100 - rain - heat - cold - icy).toFixed(1));
   }
 
   function dryWindowFrom(days, startIdx, threshold) {
@@ -182,8 +201,12 @@
     }).length;
     const top = top3 && top3[0];
     const topDry = top ? dryWindowFrom(top.days, departIdx, threshold) : 0;
+    const coldFloor = getColdFloor();
+    const icyCount = rows.filter(r => r.days.some(d => d.icy)).length;
     const parts = [
+      isWinterSeason() ? 'WINTER OPS: MANY CAMPGROUNDS CLOSED OR LIMITED SERVICE — CONFIRM BEFORE DEPARTURE' : '',
       wet + ' CAMPS SHOW RAIN RISK',
+      icyCount ? icyCount + ' CAMPS SHOW SNOW/ICE' : '',
       top ? 'BEST DIRECTION: ' + top.direction.toUpperCase() : '',
       top ? top.name.toUpperCase() + ' — ' + topDry + ' DRY DAYS FROM DEPARTURE' : '',
     ].filter(Boolean);
@@ -228,6 +251,12 @@
       const hasHeat = win3.some(d => d && d.temp_max > tempThreshold);
       const heatBadge = hasHeat
         ? `<span class="bur-pick-heat-badge">&#9650; HEAT WARNING</span>` : '';
+      const coldFloor = getColdFloor();
+      const hasIce  = win3.some(d => d && d.icy);
+      const hasCold = win3.some(d => d && isCold(d, coldFloor));
+      const winterBadge = hasIce
+        ? `<span class="bur-pick-cold-badge">&#10052; SNOW/ICE ON ROUTE</span>`
+        : (hasCold ? `<span class="bur-pick-cold-badge">&#9660; COLD WARNING</span>` : '');
       return `<button class="bur-pick-card${isTop ? ' bur-pick-card--top' : ''}" data-name="${esc(rec.name)}">
         <div class="bur-pick-tag">
           <span>${label}</span>
@@ -235,7 +264,7 @@
         </div>
         <div class="bur-pick-body">
           <div class="bur-pick-name">${esc(rec.name)}</div>
-          ${heatBadge}
+          ${heatBadge}${winterBadge}
           <div class="bur-pick-foot">
             <div>
               <span class="bur-pick-score">${typeof score === 'number' ? score.toFixed(1) : score}</span>
@@ -266,6 +295,7 @@
     }
     const threshold    = getThreshold();
     const tempThresh   = getTempThreshold();
+    const coldFloor    = getColdFloor();
     const row = rows.find(r => r.name === focusName);
     if (!row) return;
 
@@ -285,16 +315,21 @@
     const dayCells = days.map((day, i) => {
       const dry   = day.precip_prob <= threshold;
       const hot   = day.temp_max > tempThresh;
+      const cold  = isCold(day, coldFloor);
+      const icy   = !!day.icy;
       const inWin = i >= bestStart && i < bestStart + bestLen;
       const dow   = forecastDates[i] ? dayName(forecastDates[i]) : ('D' + (i + 1));
       const md    = forecastDates[i] ? dateShort(forecastDates[i]) : '';
       let cls = 'bur-trip-day';
       if (inWin) cls += ' bur-trip-day--win';
       if (hot)   cls += ' bur-trip-day--hot';
+      else if (icy || cold) cls += ' bur-trip-day--cold';
+      const wTag = icy ? '<span class="bur-cold-tag">ICE</span>'
+                 : (cold ? '<span class="bur-cold-tag">COLD</span>' : '');
       return `<div class="${cls}">
         <div class="bur-trip-day-dow">${dow.toUpperCase()}</div>
         <div class="bur-trip-day-md">${md}</div>
-        <div class="bur-trip-day-temp">${Math.round(day.temp_max)}°${hot ? '<span class="bur-heat-tag">HEAT</span>' : ''}</div>
+        <div class="bur-trip-day-temp">${Math.round(day.temp_max)}°${hot ? '<span class="bur-heat-tag">HEAT</span>' : wTag}</div>
         <div class="bur-trip-day-rain${dry ? '' : ' bur-trip-day-rain--wet'}">${day.precip_prob}%</div>
         <div class="bur-trip-day-code">${day.emoji || ''}</div>
       </div>`;
@@ -332,11 +367,12 @@
     }
     const threshold   = getThreshold();
     const tempThresh  = getTempThreshold();
+    const coldFloor   = getColdFloor();
 
     // compute scores and re-rank
     const scored = rows.map(row => ({
       ...row,
-      computedScore: computeScore(row.days, departIdx, threshold, tempThresh),
+      computedScore: computeScore(row.days, departIdx, threshold, tempThresh, coldFloor),
     }));
     scored.sort((a, b) => {
       if (b.computedScore === null && a.computedScore === null) return b.dry_window - a.dry_window;
@@ -361,11 +397,16 @@
       const dayCells = row.days.map((day, i) => {
         const dry = day.precip_prob <= threshold;
         const hot = day.temp_max > tempThresh;
+        const icy = !!day.icy;
+        const cold = isCold(day, coldFloor);
         let cls = 'col-day';
         if (hot)       cls += ' col-day--hot';
+        else if (icy || cold) cls += ' col-day--cold';
         else if (dry)  cls += ' col-day--dry';
         else           cls += ' col-day--wet';
-        const heatTag = hot ? '<div class="bur-cell-heat-tag">HEAT</div>' : '';
+        const heatTag = hot ? '<div class="bur-cell-heat-tag">HEAT</div>'
+          : icy  ? '<div class="bur-cell-cold-tag">ICE</div>'
+          : cold ? '<div class="bur-cell-cold-tag">COLD</div>' : '';
         return `<td class="${cls}">
           <div class="bur-cell-temp">${Math.round(day.temp_max)}°</div>
           ${heatTag}
@@ -399,16 +440,18 @@
       const dayPills = row.days.map((day, i) => {
         const dry = day.precip_prob <= threshold;
         const hot = day.temp_max > tempThresh;
+        const chill = !!day.icy || isCold(day, coldFloor);
         const dow = forecastDates[i] ? dayName(forecastDates[i]) : ('D' + (i + 1));
         const md  = forecastDates[i] ? dateShort(forecastDates[i]) : '';
         let cls = 'bur-mday';
         if (hot) cls += ' bur-mday--hot';
+        else if (chill) cls += ' bur-mday--cold';
         else if (dry) cls += ' bur-mday--dry';
         else cls += ' bur-mday--wet';
         return `<div class="${cls}">
           <div class="bur-mday-dow">${dow.toUpperCase()}</div>
           <div class="bur-mday-date">${md}</div>
-          <div class="bur-mday-temp${hot ? ' bur-mday-temp--hot' : ''}">${Math.round(day.temp_max)}°</div>
+          <div class="bur-mday-temp${hot ? ' bur-mday-temp--hot' : (chill ? ' bur-mday-temp--cold' : '')}">${Math.round(day.temp_max)}°${day.icy ? '&#10052;' : ''}</div>
           <div class="bur-mday-rain${dry ? '' : ' bur-mday-rain--wet'}">${day.precip_prob}%</div>
         </div>`;
       }).join('');
@@ -452,10 +495,11 @@
 
     const threshold  = getThreshold();
     const tempThresh = getTempThreshold();
+    const coldFloor  = getColdFloor();
     const dirMap = {};
     (rows || []).forEach(row => {
       const key   = row.direction.toLowerCase();
-      const score = computeScore(row.days, departIdx, threshold, tempThresh);
+      const score = computeScore(row.days, departIdx, threshold, tempThresh, coldFloor);
       if (score === null) return;
       COMPASS.forEach(c => {
         if (c.match.includes(key)) {
@@ -538,6 +582,7 @@
       body: JSON.stringify({
         threshold,
         temp_threshold: tempThreshold,
+        cold_floor: getColdFloor(),
         horizon,
         departure_day: departIdx + 1,
         force: !!force,
@@ -616,6 +661,7 @@
       origin:    originLabel,
       threshold: getThreshold(),
       temp:      getTempThreshold(),
+      cold:      getColdFloor(),
       horizon,
       dep:       departIdx + 1,
       radius,
@@ -661,6 +707,12 @@
 
   tempInput?.addEventListener('input', () => {
     if (tempVal) tempVal.textContent = tempInput.value + '°F';
+    clearTimeout(debounceTimer);
+    debounceTimer = setTimeout(() => { refresh(false); syncUrl(); }, 300);
+  });
+
+  coldInput?.addEventListener('input', () => {
+    if (coldVal) coldVal.textContent = coldInput.value + '°F';
     clearTimeout(debounceTimer);
     debounceTimer = setTimeout(() => { refresh(false); syncUrl(); }, 300);
   });
